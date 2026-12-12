@@ -1,19 +1,38 @@
 # Bilingual site checks
 
-A release smoke test for two static English and Punjabi pages. It reads rendered HTML from disk and reports regressions that can hide in a visual review, such as a canonical pointing to the wrong language or a skip link pointing to a missing target.
+Check an English and Punjabi static site before publishing it. A page can have perfect search metadata while its language switch sends visitors back to the same page. This tool checks both, using only Python 3.9+ and local HTML files.
 
 ```sh
 python3 check_site.py
+# PASS: 2 pages, 10 checks.
 ```
 
-Requires Python 3.9 or later and uses only the standard library. The bundled [English page](demo/en/index.html) and [Punjabi page](demo/pa/index.html) pass all eight checks. The site and its content were invented for this example. The `.example` URLs are checked as strings and require no network access.
+The [English](demo/en/index.html) and [Punjabi](demo/pa/index.html) demo pages use invented content. No network access is needed.
 
-Each page must declare its own language, use its own canonical URL, and list both languages with matching alternate URLs. The first body link must skip to a unique main region marked `tabindex="-1"`. This checks the fixture’s HTML conventions. The demo does not assess translation quality, rendering, or full accessibility.
+## Check a build
 
-The regression tests introduce malformed markup and check which rules catch it.
+For pages published at `https://pages.example/garden/en/` and `https://pages.example/garden/pa/`, run
+
+```sh
+python3 check_site.py path/to/output --base-url https://pages.example/garden/
+```
+
+The checker reads `en/index.html` and `pa/index.html` under the output directory. The base URL defaults to `https://orientation.example/`. Include any deployment prefix and omit credentials, queries and fragments.
+
+Each page must meet five conventions.
+
+1. Declare the directory language in a single `<html lang="…">` tag.
+2. Set one absolute canonical URL in the head for its own page.
+3. List both canonical URLs once each as head alternates with the matching `hreflang`.
+4. Make the first body anchor the sole `.skip-link`. Its fragment must point to the only `<main>` on the same page, with a unique ID and `tabindex="-1"`.
+5. Include a body link to the other language. Every anchor declaring that target with `hreflang` must also set the corresponding `lang` and resolve to the other page. For example, the English page can use `<a href="../pa/" lang="pa" hreflang="pa">ਪੰਜਾਬੀ</a>`.
+
+Relative links resolve against the published page URL, accounting for the first head `<base href>`. Content inside templates is ignored. These checks cover the static HTML conventions above. They cannot verify translation quality, CSS visibility, JavaScript behavior or full accessibility.
+
+A successful check exits with 0. A failed rule exits with 1 and identifies the page. Invalid arguments and unreadable files exit with 2.
+
+## Run the regression tests
 
 ```sh
 python3 -m unittest discover -s tests -v
 ```
-
-Run `python3 check_site.py path/to/output` to check another build with the same directory and URL contract. The command exits with 1 for a failed check and 2 for an unreadable fixture.
